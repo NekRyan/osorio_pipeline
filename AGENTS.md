@@ -1,0 +1,14 @@
+# Reglas del proyecto — Osorio Pipeline (Senado 2026–2031)
+- SDK obligatorio: `from google import genai` y `from google.genai import types`. Modelo: `gemini-3.8-flash` (configurable vía `GEMINI_MODEL`).
+- Flujo oficial de edición: **Adobe Premiere Pro** (sin After Effects; no se detecta `AfterFX.exe` ni se genera `armar_reels_ae.jsx`). Molde XML versionado: `templates/referencia_premiere.xml`.
+- Ruta oficial de salida (fuera del repositorio): `OUTPUT_DIR` (`D:\Works 2050\PO - Percy Osorio 2031\output_viral`). Cada corrida genera `<YYYY-MM>\<YYYY-MM-DD>_<nombre_video>[_<expediente>]\` (con sufijo `_v2`, `_v3` ante colisión salvo `--overwrite`) y las subcarpetas fijas:
+  - `01_Premiere\` (`secuencia_premiere.xml`, `cortes_premiere.edl`)
+  - `02_SRT\` (`clip_0X.srt`)
+  - `03_Metadata\` (`analisis_sesion.json`, `manifiesto_pasc.json`, `estilo_subtitulos_po.json`)
+  - `04_Broll\` (`prompts_broll.txt`)
+  - `05_Karaoke\` (solo se crea si se pasa `--render-karaoke`)
+- Estándar diario de subtítulos: **Método 1** (`02_SRT\clip_0X.srt` dinámicos + Track Style `PO_Subtitulos_9x16` basado en `03_Metadata\estilo_subtitulos_po.json` dentro de Adobe Premiere Pro). `senado_viral/karaoke_po.py` (`--render-karaoke`) queda únicamente como herramienta opcional para piezas aprobadas; el comportamiento por defecto de `main.py` no se modifica (sin `--render-karaoke` solo exporta XML + EDL + SRTs + JSONs).
+- Entorno y ejecución de desarrollo: desde Antigravity en VSCode (Cmder solo para Git u operaciones puntuales). El proyecto se mantiene en `.venv` local; Docker se reserva para despliegue futuro como microservicio/API.
+- Identidad visual: Off-White `#F8F7F3`, Deep Brown `#423626`, Deep Red `#D32213`, Deep Green `#1C2F24`, Verde Evidencia `#1B7740`. Fuentes: `Roboto Condensed` y `Roboto`. Monograma PO intacto.
+- Regla legal: nunca redactar ni validar ganchos que atribuyan ejecución de obra o culpabilidad penal firme al Senador.
+- Revisión humana obligatoria antes de publicar.

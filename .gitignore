@@ -1,0 +1,22 @@
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Python / venv
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Cachés y proxies de video
+.cache/
+proxies/
+
+# Salidas generadas locales (por defecto viven fuera del repo en OUTPUT_DIR)
+output_viral/

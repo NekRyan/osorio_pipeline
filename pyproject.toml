@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "osorio-pipeline"
+version = "0.1.0"
+description = "Pipeline audiovisual y de auditoría editorial para el despacho del Senador Percy Osorio (2026–2031)."
+requires-python = ">=3.11"
+dependencies = [
+    "google-genai>=1.0.0",
+    "pydantic>=2.7.0",
+    "python-dotenv>=1.0.0",
+    "tenacity>=8.2.0",
+    "yt-dlp>=2024.1.0",
+]
+
+[project.scripts]
+senado-viral = "senado_viral.main:main"
+
+[tool.setuptools.packages.find]
+include = ["senado_viral*"]
