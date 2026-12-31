@@ -1,0 +1,41 @@
+{
+  "fuente_oficial": "Compendio Estadístico 2025 — INEI",
+  "region": "Pasco",
+  "comision_referencia": "Comisión de Gestión del Estado y Contraloría",
+  "provincias": {
+    "Pasco": {
+      "poblacion_hab": 115583,
+      "indicadores_clave": [
+        "Chuquimarca: 1.1% con acceso a agua las 24 horas",
+        "Chuquimarca: 98.9% enfrenta cortes diarios de agua"
+      ],
+      "agua_24h_chuquimarca_pct": 1.1,
+      "cortes_diarios_chuquimarca_pct": 98.9,
+      "resumen_prompt": "Pasco (115,583 hab., Compendio Estadístico INEI 2025): en Chuquimarca solo 1.1% cuenta con agua 24h y 98.9% sufre cortes diarios."
+    },
+    "Oxapampa": {
+      "poblacion_hab": 103964,
+      "porcentaje_suelo_regional_pct": 71.0,
+      "sin_alcantarillado_pct": 64.4,
+      "densidad_hab_km2": 5.9,
+      "indicadores_clave": [
+        "Representa el 71% del suelo regional",
+        "64.4% de viviendas sin alcantarillado",
+        "Densidad poblacional: 5.9 hab/km²"
+      ],
+      "resumen_prompt": "Oxapampa (103,964 hab., Compendio Estadístico INEI 2025): 71% del suelo regional, 64.4% sin alcantarillado y baja densidad (5.9 hab/km²)."
+    },
+    "Daniel Alcides Carrión": {
+      "poblacion_hab": 43807,
+      "idh": 0.468,
+      "ingreso_per_capita_soles": 432,
+      "sin_internet_pct": 98.6,
+      "indicadores_clave": [
+        "IDH: 0.468",
+        "Ingreso per cápita: S/ 432",
+        "98.6% sin acceso a internet"
+      ],
+      "resumen_prompt": "Daniel Alcides Carrión (43,807 hab., Compendio Estadístico INEI 2025): IDH 0.468, ingreso S/ 432 per cápita y 98.6% sin internet."
+    }
+  }
+}

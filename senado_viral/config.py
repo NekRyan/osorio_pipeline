@@ -9,6 +9,8 @@ from dotenv import load_dotenv
 # Raíz del proyecto anclada a este archivo
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 TEMPLATES_DIR: Path = PROJECT_ROOT / "templates"
+DATA_DIR: Path = PROJECT_ROOT / "data"
+ANCLAS_INEI_PATH: Path = DATA_DIR / "anclas_inei_pasco.json"
 REFERENCIA_PREMIERE_XML: Path = TEMPLATES_DIR / "referencia_premiere.xml"
 CACHE_DIR: Path = PROJECT_ROOT / ".cache"
 PROXIES_DIR: Path = PROJECT_ROOT / "proxies"
@@ -23,6 +25,12 @@ else:
 DEFAULT_OUTPUT_DIR: Path = Path(r"D:\Works 2050\PO - Percy Osorio 2031\output_viral")
 OUTPUT_DIR: Path = Path(os.getenv("OUTPUT_DIR", "").strip() or DEFAULT_OUTPUT_DIR)
 SRT_DIR: Path = OUTPUT_DIR / "02_SRT"
+WATCH_INPUT_DIR: Path = Path(
+    os.getenv("WATCH_INPUT_DIR", "").strip() or (PROJECT_ROOT / "watch_input")
+)
+WATCH_PROCESSED_DIR: Path = Path(
+    os.getenv("WATCH_PROCESSED_DIR", "").strip() or (PROJECT_ROOT / "watch_processed")
+)
 
 # Configuración de Gemini y video
 MODEL_NAME: str = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip() or "gemini-3.8-flash"
@@ -101,7 +109,7 @@ def get_gemini_api_key() -> str:
 def asegurar_directorios(output_dir: Path | None = None) -> tuple[Path, Path]:
     """Asegura la existencia de las carpetas de salida, SRT y proxies."""
     out = Path(output_dir) if output_dir else OUTPUT_DIR
-    srt = out / "srt"
+    srt = out / "02_SRT"
     out.mkdir(parents=True, exist_ok=True)
     srt.mkdir(parents=True, exist_ok=True)
     PROXIES_DIR.mkdir(parents=True, exist_ok=True)

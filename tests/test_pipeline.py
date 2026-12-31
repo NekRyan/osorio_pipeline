@@ -643,5 +643,207 @@ class TestSchemasYPremiereBridge(unittest.TestCase):
             self.assertEqual(root.tag, "xmeml")
 
 
+class TestEnterpriseV2(unittest.TestCase):
+    def test_anclas_inei_pasco_2025(self) -> None:
+        from senado_viral.analyzer import cargar_anclas_inei, obtener_bloque_inei_provincia
+
+        data = cargar_anclas_inei()
+        self.assertEqual(data["comision_referencia"], "Comisión de Gestión del Estado y Contraloría")
+        self.assertEqual(data["provincias"]["Pasco"]["poblacion_hab"], 115583)
+        self.assertEqual(data["provincias"]["Pasco"]["agua_24h_chuquimarca_pct"], 1.1)
+        self.assertEqual(data["provincias"]["Pasco"]["cortes_diarios_chuquimarca_pct"], 98.9)
+        self.assertEqual(data["provincias"]["Oxapampa"]["poblacion_hab"], 103964)
+        self.assertEqual(data["provincias"]["Oxapampa"]["porcentaje_suelo_regional_pct"], 71.0)
+        self.assertEqual(data["provincias"]["Oxapampa"]["sin_alcantarillado_pct"], 64.4)
+        self.assertEqual(data["provincias"]["Oxapampa"]["densidad_hab_km2"], 5.9)
+        self.assertEqual(data["provincias"]["Daniel Alcides Carrión"]["poblacion_hab"], 43807)
+        self.assertEqual(data["provincias"]["Daniel Alcides Carrión"]["idh"], 0.468)
+        self.assertEqual(data["provincias"]["Daniel Alcides Carrión"]["ingreso_per_capita_soles"], 432)
+        self.assertEqual(data["provincias"]["Daniel Alcides Carrión"]["sin_internet_pct"], 98.6)
+
+        bloque = obtener_bloque_inei_provincia(ProvinciaPASC.OXAPAMPA)
+        self.assertEqual(bloque["provincia"], "Oxapampa")
+        self.assertIn("resumen_prompt", bloque["datos"])
+
+    def test_guardrails_v2_ley_29733_crisis_y_trazabilidad(self) -> None:
+        from senado_viral.guardrails import (
+            PLANTILLA_CRISIS_OFICIAL,
+            auditar_texto_editorial,
+            sanitizar_trazabilidad,
+        )
+
+        # Ley N° 29733 (datos ficticios)
+        res_pii = auditar_texto_editorial(
+            "Mi DNI es 12345678, llámame al +51 987654321 o escribe a vecino@example.com."
+        )
+        self.assertTrue(res_pii.requiere_anonimizacion_premiere)
+        self.assertFalse(res_pii.aprobado_borrador)
+        self.assertEqual(res_pii.severidad_maxima, "ALTA")
+        self.assertTrue(
+            any(a.regla == "LEY_29733_DATOS_PERSONALES" for a in res_pii.alertas_guardrails)
+        )
+
+        # Protocolo de crisis / seguridad
+        res_crisis = auditar_texto_editorial(
+            "Ante amenazas en la zona se suspende la audiencia por razones de seguridad; es un escándalo."
+        )
+        self.assertTrue(res_crisis.es_contexto_crisis)
+        self.assertEqual(res_crisis.plantilla_crisis_sugerida, PLANTILLA_CRISIS_OFICIAL)
+        self.assertTrue(
+            any(a.regla == "PROTOCOLO_CRISIS_SEGURIDAD" for a in res_crisis.alertas_guardrails)
+        )
+
+        # Verbos reales con acto oficial adjunto -> sin alerta de VERBOS_REALES
+        res_acto = auditar_texto_editorial(
+            "Logramos registrar la observación en el acta.",
+            tiene_acto_oficial_adjunto=True,
+        )
+        self.assertFalse(
+            any(a.regla == "VERBOS_REALES" for a in res_acto.alertas_guardrails)
+        )
+
+        # Trazabilidad determinista
+        self.assertEqual(sanitizar_trazabilidad("PASC-2026-009", "TC-2026-007"), ("PASC-2026-009", "TC-2026-007"))
+        self.assertEqual(sanitizar_trazabilidad("", "INVENTADO-123"), ("", ""))
+
+    def test_vad_silencedetect_y_snap_bordes(self) -> None:
+        from senado_viral.vad_transcribe import (
+            ajustar_bordes_a_silencio,
+            exportar_speech_segments,
+            parsear_silencedetect_stderr,
+        )
+
+        stderr = (
+            "[silencedetect @ 00] silence_start: 0.0\n"
+            "[silencedetect @ 00] silence_end: 1.2 | silence_duration: 1.2\n"
+            "[silencedetect @ 00] silence_start: 5.8\n"
+            "[silencedetect @ 00] silence_end: 7.0 | silence_duration: 1.2\n"
+            "[silencedetect @ 00] silence_start: 11.5\n"
+            "[silencedetect @ 00] silence_end: 12.0 | silence_duration: 0.5\n"
+        )
+        segs = parsear_silencedetect_stderr(stderr, duracion_total_seg=12.0)
+        self.assertEqual(len(segs), 2)
+        self.assertAlmostEqual(segs[0]["inicio_seg"], 1.2, places=2)
+        self.assertAlmostEqual(segs[0]["fin_seg"], 5.8, places=2)
+        self.assertAlmostEqual(segs[1]["inicio_seg"], 7.0, places=2)
+        self.assertAlmostEqual(segs[1]["fin_seg"], 11.5, places=2)
+
+        # Snap de bordes dentro de tolerancia de 0.6s
+        ini, fin = ajustar_bordes_a_silencio(1.5, 5.4, segs, tolerancia_seg=0.6)
+        self.assertAlmostEqual(ini, 1.2, places=2)
+        self.assertAlmostEqual(fin, 5.8, places=2)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "03_Metadata" / "speech_segments.json"
+            exportar_speech_segments(segs, dest, archivo_fuente="test.mp4")
+            self.assertTrue(dest.is_file())
+            payload = json.loads(dest.read_text(encoding="utf-8"))
+            self.assertEqual(payload["total_segmentos"], 2)
+
+    def test_manifiesto_v2_arco_narrativo_y_logging_stdlib(self) -> None:
+        from senado_viral.analyzer import ArcoNarrativoPO
+        from senado_viral.logging_setup import cerrar_logging, configurar_logging
+
+        arco = ArcoNarrativoPO(
+            gancho_documento="Oficio N° 014-2026 y cifra INEI 2025",
+            problema_ciudadano="98.9% enfrenta cortes diarios de agua en Chuquimarca",
+            responsable_legal="GORE Pasco / EPS",
+            accion_senador="Exigimos formalmente el informe técnico",
+            compromiso_seguimiento="Revisión en tablero mensual de respuestas",
+        )
+        clip = ClipViral(
+            id_clip="clip_01",
+            inicio_seg=0.0,
+            fin_seg=15.0,
+            titulo_gancho="Inspeccionamos agua en Chuquimarca",
+            rol_toma=RolToma.A_ROLL_SENADOR,
+            serie_sugerida=SerieEditorial.OBRAS_BAJO_SEGUIMIENTO,
+            provincia_foco=ProvinciaPASC.PASCO,
+            interlocutor="Senador",
+            arco_narrativo=arco,
+            expediente_pasc="PASC-2026-001",
+        )
+        sesion = AnalisisSesion(
+            archivo_fuente=r"D:\Videos\pasco.mp4",
+            tipo_pieza=TipoPieza.SEMANA_REPRESENTACION,
+            duracion_seg=60.0,
+            provincia_contexto=ProvinciaPASC.PASCO,
+            expediente_pasc="PASC-2026-001",
+            clips=[clip],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir = crear_carpeta_salida(Path(tmp) / "out", "pasco.mp4", expediente="PASC-2026-001")
+            for sub in ("01_Premiere", "02_SRT", "03_Metadata", "04_Broll"):
+                self.assertTrue((run_dir / sub).is_dir())
+            self.assertFalse((run_dir / "05_Karaoke").exists())
+
+            logger, log_path = configurar_logging(run_dir=run_dir, video_stem="pasco")
+            logger.info("Prueba de logging stdlib")
+            cerrar_logging()
+            self.assertIsNotNone(log_path)
+            assert log_path is not None
+            self.assertTrue(log_path.is_file())
+            self.assertIn("Prueba de logging stdlib", log_path.read_text(encoding="utf-8"))
+
+            artefactos = exportar_artefactos_adobe(sesion, output_dir=run_dir)
+            manifiesto = json.loads(artefactos["manifiesto_pasc"].read_text(encoding="utf-8"))
+            self.assertEqual(manifiesto["schema_version"], "2.0")
+            self.assertEqual(manifiesto["estado_revision"], "BORRADOR_PENDIENTE_LEGAL")
+            self.assertTrue(manifiesto["requiere_revision_humana"])
+            self.assertIn("datos_inei_anclados", manifiesto)
+            self.assertIn("ley_29733_flags", manifiesto)
+            self.assertIn("portal_web_destino", manifiesto)
+            self.assertEqual(manifiesto["portal_web_destino"]["dominio"], "percyosorio.pe")
+            self.assertEqual(len(manifiesto["carruseles_obras_bajo_seguimiento"]), 1)
+            self.assertEqual(
+                manifiesto["clips"][0]["arco_narrativo"]["responsable_legal"],
+                "GORE Pasco / EPS",
+            )
+
+    def test_modo_campo_y_watcher_estabilidad(self) -> None:
+        from senado_viral.campo import procesar_carpeta_campo
+        from senado_viral.watcher import archivo_esta_estable_y_desbloqueado, mover_a_processed
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            campo_dir = base / "campo_oxapampa"
+            campo_dir.mkdir()
+            (campo_dir / "01_oficio_seace.mp4").write_bytes(b"video_doc")
+            (campo_dir / "02_testimonio_vecino.mp4").write_bytes(b"video_vec")
+            (campo_dir / "03_entrevista_alcalde.mp4").write_bytes(b"video_alc")
+            (campo_dir / "04_broll_obra.mp4").write_bytes(b"video_broll")
+            (campo_dir / "05_senador_cierre.mp4").write_bytes(b"video_aroll")
+
+            run_dir = crear_carpeta_salida(base / "out", campo_dir, expediente="PASC-CAMPO-1")
+            artefactos = procesar_carpeta_campo(
+                carpeta_campo=campo_dir,
+                run_dir=run_dir,
+                provincia=ProvinciaPASC.OXAPAMPA,
+                expediente_pasc="PASC-CAMPO-1",
+                usar_ffprobe=False,
+                usar_vad=False,
+            )
+            self.assertTrue(artefactos["secuencia_premiere_xml"].is_file())
+            self.assertTrue(artefactos["guia_montaje_campo"].is_file())
+            guia = json.loads(artefactos["guia_montaje_campo"].read_text(encoding="utf-8"))
+            self.assertEqual(guia["total_tomas"], 5)
+            self.assertIn("1_gancho_documento", guia["arco_narrativo_5_pasos"])
+
+            xml_root = ET.fromstring(artefactos["secuencia_premiere_xml"].read_text(encoding="utf-8"))
+            seq_vsc = xml_root.find(".//sequence/media/video/format/samplecharacteristics")
+            self.assertIsNotNone(seq_vsc)
+            assert seq_vsc is not None
+            self.assertEqual(seq_vsc.findtext("width"), "1080")
+            self.assertEqual(seq_vsc.findtext("height"), "1920")
+
+            # Helper de estabilidad y movimiento en watcher.py
+            sample = base / "incoming.mp4"
+            sample.write_bytes(b"0123456789")
+            self.assertTrue(archivo_esta_estable_y_desbloqueado(sample, intervalo_seg=0.05, reintentos=2))
+            moved = mover_a_processed(sample, processed_dir=base / "processed")
+            self.assertTrue(moved.is_file())
+            self.assertFalse(sample.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

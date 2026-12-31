@@ -768,11 +768,18 @@ def construir_estilo_subtitulos_po() -> dict[str, Any]:
             "verde_evidencia": PALETA_HEX["verde_evidencia"],
         },
         "usos_paleta": {
-            "#F8F7F3": "Primary Off-White: texto principal sobre fondo oscuro / fondos limpios.",
-            "#423626": "Deep Brown: contorno/sombra sobria, titulares secundarios y marcos.",
-            "#D32213": "Deep Red: resaltado de palabra clave, alerta y cifras críticas.",
-            "#1C2F24": "Deep Green: uso institucional selectivo, detalles puntuales.",
-            "#1B7740": "Verde Evidencia: encabezados técnicos, etiquetas de evidencia documental.",
+            "#F8F7F3": "Primary Off-White (45%): texto principal sobre fondo oscuro / fondos limpios.",
+            "#423626": "Deep Brown (25%): contorno/sombra sobria, titulares secundarios y marcos.",
+            "#D32213": "Deep Red (15%): resaltado de palabra clave, alerta y cifras críticas.",
+            "#1C2F24": "Deep Green (10%): uso institucional selectivo; evitar verde masivo en prendas por PNP.",
+            "#1B7740": "Verde Evidencia (5%): encabezados técnicos, etiquetas de evidencia documental.",
+        },
+        "proporciones_paleta_pct": {
+            "#F8F7F3": 45,
+            "#423626": 25,
+            "#D32213": 15,
+            "#1C2F24": 10,
+            "#1B7740": 5,
         },
         "subtitulos_9_16": {
             "max_palabras_por_cue": 5,
@@ -834,10 +841,12 @@ def generar_srts(analisis: AnalisisSesion, srt_dir: Path) -> list[Path]:
 
 
 def generar_prompts_broll(analisis: AnalisisSesion, destino: Path) -> Path:
-    """Genera prompts_broll.txt con los prompts en inglés de cada clip."""
+    """Genera prompts_broll.txt con proporciones de marca PO y prompts en inglés."""
     lineas: list[str] = [
         "# PROMPTS B-ROLL — DESPACHO SENADOR PERCY OSORIO (2026-2031)",
         f"# Archivo fuente: {analisis.archivo_fuente}",
+        "# Paleta oficial: #F8F7F3 (45%) | #423626 (25%) | #D32213 (15%) | #1C2F24 (10%, evitar verde masivo en prendas por PNP) | #1B7740 (5%)",
+        "# Tipografía: Roboto Condensed / Roboto | Monograma PO intacto (Cardo / Avenir)",
         "# Revisión humana obligatoria antes de publicar.",
         "",
     ]
@@ -858,19 +867,66 @@ def generar_prompts_broll(analisis: AnalisisSesion, destino: Path) -> Path:
 
 
 def generar_manifiesto_pasc(analisis: AnalisisSesion, destino: Path) -> Path:
-    """Genera manifiesto_pasc.json con trazabilidad completa y estado de auditoría."""
+    """Genera manifiesto_pasc.json v2 con trazabilidad, INEI 2025, Ley 29733 y carrusel."""
+    from senado_viral.analyzer import obtener_bloque_inei_provincia
+
+    datos_inei = analisis.datos_inei_anclados or obtener_bloque_inei_provincia(
+        analisis.provincia_contexto
+    )
+    clips_carrusel = [
+        {
+            "id_clip": c.id_clip,
+            "serie_editorial": c.serie_sugerida.value,
+            "laminas_sugeridas": [
+                {"lamina": 1, "rol": "Portada / Gancho con documento", "texto": c.arco_narrativo.gancho_documento or c.titulo_gancho},
+                {"lamina": 2, "rol": "Estado oficial / Responsable legal", "texto": c.arco_narrativo.responsable_legal or c.folio_o_fuente_mencionada},
+                {"lamina": 3, "rol": "Acción senatorial y seguimiento", "texto": c.arco_narrativo.compromiso_seguimiento or c.arco_narrativo.accion_senador},
+            ],
+        }
+        for c in analisis.clips
+        if c.serie_sugerida.value == "OBRAS_BAJO_SEGUIMIENTO"
+    ]
+    ley_29733_flags = [
+        {
+            "id_clip": c.id_clip,
+            "requiere_anonimizacion_premiere": c.requiere_anonimizacion_premiere,
+            "alertas": [
+                a.model_dump(mode="json")
+                for a in c.alertas_guardrails
+                if a.regla == "LEY_29733_DATOS_PERSONALES"
+            ],
+        }
+        for c in analisis.clips
+        if c.requiere_anonimizacion_premiere
+    ]
+
     payload: dict[str, Any] = {
-        "schema_version": "1.0",
+        "schema_version": "2.0",
+        "estado_revision": "BORRADOR_PENDIENTE_LEGAL",
         "generado_utc": datetime.now(timezone.utc).isoformat(),
         "modelo_utilizado": analisis.modelo_utilizado,
         "flujo_edicion": "Adobe Premiere Pro",
         "archivo_fuente": Path(analisis.archivo_fuente).as_posix(),
+        "sha256_fuente": analisis.sha256_fuente,
         "tipo_pieza": analisis.tipo_pieza.value,
+        "funcion_senado": analisis.funcion_senado.value,
         "provincia_contexto": analisis.provincia_contexto.value,
         "expediente_pasc": analisis.expediente_pasc,
         "ticket_buzon": analisis.ticket_buzon,
         "requiere_revision_humana": True,
+        "datos_inei_anclados": datos_inei,
+        "ley_29733_flags": {
+            "requiere_anonimizacion_algun_clip": len(ley_29733_flags) > 0,
+            "clips_afectados": ley_29733_flags,
+        },
         "paleta_hex": PALETA_HEX,
+        "proporciones_paleta_pct": {
+            "#F8F7F3": 45,
+            "#423626": 25,
+            "#D32213": 15,
+            "#1C2F24": 10,
+            "#1B7740": 5,
+        },
         "fuentes": {
             "titulos": FUENTE_TITULOS,
             "titulos_postscript": FUENTE_TITULOS_POSTSCRIPT,
@@ -879,10 +935,24 @@ def generar_manifiesto_pasc(analisis: AnalisisSesion, destino: Path) -> Path:
         },
         "estilo_subtitulos_po": construir_estilo_subtitulos_po(),
         "bins_premiere": BINS_PREMIERE,
+        "portal_web_destino": {
+            "dominio": "percyosorio.pe",
+            "slug_sugerido": sanitizar_slug_ruta(
+                f"{analisis.expediente_pasc or analisis.provincia_contexto.value}_{Path(analisis.archivo_fuente).stem}"
+            ).lower(),
+            "estado_publicacion": "NO_PUBLICAR_SIN_APROBACION_HUMANA",
+        },
+        "carruseles_obras_bajo_seguimiento": clips_carrusel,
         "total_clips": len(analisis.clips),
         "clips_con_alertas": sum(1 for c in analisis.clips if not c.aprobado_borrador),
         "hallazgos_globales": analisis.hallazgos_globales,
-        "clips": [c.model_dump(mode="json") for c in analisis.clips],
+        "clips": [
+            {
+                **c.model_dump(mode="json"),
+                "serie_editorial": c.serie_sugerida.value,
+            }
+            for c in analisis.clips
+        ],
     }
     destino.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     return destino
@@ -908,9 +978,12 @@ def crear_carpeta_salida(
     expediente: str = "",
     fecha: date | datetime | None = None,
     overwrite: bool = False,
+    render_karaoke: bool = False,
 ) -> Path:
     """Crea la ruta de corrida: <output_base>/<YYYY-MM>/<YYYY-MM-DD>_<video>[_<expediente>].
 
+    Crea además las subcarpetas fijas `01_Premiere`, `02_SRT`, `03_Metadata`, `04_Broll`
+    (y `05_Karaoke` únicamente si `render_karaoke=True`).
     Si ya existe y `overwrite` es False, añade sufijo `_v2`, `_v3`, etc.
     """
     fecha_ref = fecha.date() if isinstance(fecha, datetime) else (fecha or date.today())
@@ -934,6 +1007,10 @@ def crear_carpeta_salida(
             version += 1
 
     candidato.mkdir(parents=True, exist_ok=True)
+    for sub in ("01_Premiere", "02_SRT", "03_Metadata", "04_Broll"):
+        (candidato / sub).mkdir(parents=True, exist_ok=True)
+    if render_karaoke:
+        (candidato / "05_Karaoke").mkdir(parents=True, exist_ok=True)
     return candidato
 
 
@@ -969,7 +1046,7 @@ def exportar_artefactos_adobe(
     ruta_srts = generar_srts(analisis, srt_dir)
     ruta_prompts = generar_prompts_broll(analisis, broll_dir / "prompts_broll.txt")
 
-    return {
+    resultado: dict[str, Path] = {
         "run_dir": run_dir,
         "analisis_sesion": ruta_analisis,
         "manifiesto_pasc": ruta_manifiesto,
@@ -979,3 +1056,14 @@ def exportar_artefactos_adobe(
         "prompts_broll": ruta_prompts,
         "srt_count": Path(str(len(ruta_srts))),
     }
+    if analisis.speech_segments:
+        from senado_viral.vad_transcribe import exportar_speech_segments
+
+        ruta_speech = exportar_speech_segments(
+            analisis.speech_segments,
+            metadata_dir / "speech_segments.json",
+            archivo_fuente=analisis.archivo_fuente,
+        )
+        resultado["speech_segments"] = ruta_speech
+
+    return resultado
